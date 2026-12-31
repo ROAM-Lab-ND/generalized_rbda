@@ -1,0 +1,89 @@
+# Headless replication image for generalized_rbda (TRO 2025, DOI 10.1109/TRO.2025.3593081).
+#
+# Build (from the repository root; 6 GB of memory are enough):
+#   docker build -f docker/Dockerfile.demo -t osrr/roam-lab-nd__generalized_rbda:demo .
+# Demo (2 to 4 min, prints "[demo] RESULT: PASS|FAIL", see the note in docker/demo/run_demo.sh; tables and figure in ./out):
+#   mkdir -p out && docker run --rm --init -v "$PWD/out:/out" osrr/roam-lab-nd__generalized_rbda:demo
+# Unit tests and a part of the current benchmark (see the note in run_head.sh):
+#   docker run --rm --init osrr/roam-lab-nd__generalized_rbda:demo /src/docker/demo/run_head.sh
+#
+# Difference from scripts/install_dependencies.sh: Pinocchio is pinned to v3.7.0 (the script clones
+# the default branch). The CasADi wheel cannot be used: it has the old C++ string ABI.
+FROM ubuntu:22.04
+ENV DEBIAN_FRONTEND=noninteractive
+RUN apt-get update && apt-get install -y --no-install-recommends \
+      build-essential cmake git ca-certificates curl unzip \
+      libeigen3-dev libboost-all-dev libconsole-bridge-dev libtinyxml2-dev libtinyxml-dev \
+      python3-numpy python3-matplotlib \
+    && rm -rf /var/lib/apt/lists/*
+
+ARG JOBS=2
+RUN mkdir -p /deps/casadi && cd /deps/casadi \
+    && curl -fsSLo c.zip https://github.com/casadi/casadi/releases/download/3.6.3/casadi-source-v3.6.3.zip \
+    && unzip -q c.zip -d src && cmake -S src -B build -DCMAKE_BUILD_TYPE=Release \
+    && cmake --build build -j${JOBS} && cmake --install build && ldconfig && rm -rf /deps/casadi
+
+RUN cd /deps && git clone -q https://github.com/mit-biomimetics/urdfdom_headers.git \
+    && cd urdfdom_headers && git checkout -q 632d1c7d13080b57c39f71bf4be4bbcaa337ec7c \
+    && cmake -S . -B build && cmake --install build \
+    && cd /deps && git clone -q https://github.com/mit-biomimetics/urdfdom.git \
+    && cd urdfdom && git checkout -q 0425417a68c331ae308a86fc752474ee55d7b041 \
+    && cmake -S . -B build -DCMAKE_BUILD_TYPE=Release && cmake --build build -j${JOBS} \
+    && cmake --install build && ldconfig
+
+RUN cd /deps && git clone -q --depth 1 --branch v3.7.0 --recurse-submodules --shallow-submodules \
+      https://github.com/stack-of-tasks/pinocchio.git \
+    && cmake -S pinocchio -B pinocchio/build -DCMAKE_BUILD_TYPE=Release \
+      -DBUILD_PYTHON_INTERFACE=OFF -DBUILD_WITH_URDF_SUPPORT=ON -DBUILD_WITH_CASADI_SUPPORT=ON \
+      -DBUILD_TESTING=OFF -DBUILD_EXAMPLES=OFF -DENABLE_TEMPLATE_INSTANTIATION=OFF \
+    && cmake --build pinocchio/build -j${JOBS} && cmake --install pinocchio/build \
+    && ldconfig && rm -rf /deps/pinocchio
+
+COPY CMakeLists.txt config.h.in /src/
+COPY cmake /src/cmake
+COPY include /src/include
+COPY src /src/src
+COPY robot-models /src/robot-models
+COPY UnitTests /src/UnitTests
+COPY Benchmarking /src/Benchmarking
+RUN cmake -S /src -B /src/build -DBUILD_BENCHMARKS=ON \
+      -DCMAKE_CXX_FLAGS_RELEASE="-O3 -DNDEBUG -g0"
+# the largest files need up to 4 GB each: if two of them do not fit in memory, finish with one job
+RUN cmake --build /src/build -j${JOBS} --target grbda gtest gmock_main \
+    || cmake --build /src/build -j1 --target grbda gtest gmock_main
+# unit tests only; the benchmark is compiled below with -O1, because -O3 needs more than 6 GB
+RUN make -C /src/build/UnitTests -j${JOBS} || make -C /src/build/UnitTests -j1
+
+# The figures of the arXiv version (v2, October 2024) agree with the benchmark as it was then: 7e62f3f, of branch
+# v2.1.0. Since April 2025 every system has a floating base. The older version is built from the same repository.
+RUN git clone -q https://github.com/ROAM-Lab-ND/generalized_rbda.git /src_paper \
+    && cd /src_paper && git checkout -q 7e62f3f && rm -rf .git \
+    && cmake -S . -B build -DBUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG -g0" \
+    && (cmake --build build -j${JOBS} --target grbda gtest gmock_main \
+        || cmake --build build -j1 --target grbda gtest gmock_main)
+RUN cmake --build /src_paper/build -j1 --target rotors_benchmark approx_benchmark parallel_chains_benchmark
+
+# The numbers of Fig. 12 agree with the last commit before 24 September 2024, when the benchmark of the legged robots
+# got a floating base
+RUN git clone -q https://github.com/ROAM-Lab-ND/generalized_rbda.git /src_fig12 \
+    && cd /src_fig12 && git checkout -q 3912627 && rm -rf .git \
+    && cmake -S . -B build -DBUILD_BENCHMARKS=ON -DCMAKE_BUILD_TYPE=Release \
+      -DCMAKE_CXX_FLAGS_RELEASE="-O1 -DNDEBUG -g0" \
+    && (cmake --build build -j${JOBS} --target grbda gtest gmock_main \
+        || cmake --build build -j1 --target grbda gtest gmock_main) \
+    && cmake --build build -j1 --target approx_benchmark
+# needed at run time by CasADi's just-in-time compilation in two unit tests
+RUN apt-get update && apt-get install -y --no-install-recommends clang && rm -rf /var/lib/apt/lists/*
+
+COPY docker /src/docker
+RUN cmake -S /src/docker/demo -B /src/build_demo && cmake --build /src/build_demo -j1
+
+RUN useradd -m -u 1001 demo && mkdir -p /out /src/build/Testing \
+    && chown -R demo /out /src/Benchmarking/data /src_paper/Benchmarking/data \
+      /src_fig12/Benchmarking/data /src/build/Testing \
+    && chown demo /src/build/UnitTests
+USER demo
+ENV OUT_DIR=/out MPLBACKEND=Agg MPLCONFIGDIR=/out/.mpl
+WORKDIR /src/build
+CMD ["/src/docker/demo/run_demo.sh"]
