@@ -53,5 +53,9 @@ echo "[demo] 5/5 independent dense KKT check of the current library"
 python3 /src/docker/demo/kkt_check.py "$OUT/states.txt" || fail=1
 
 python3 /src/docker/demo/analyse.py "$OUT/csv" "$OUT/demo.png" | tee "$OUT/checks.txt" || fail=1
+if grep -qE 'Expected: \(grbda_error' "$OUT"/fig*.log; then
+  echo "[demo] C-ABA missed the authors' absolute tolerance at a random state. This happens in about 1 run in 5"
+  echo "[demo] (see docker/REPLICATION_LOG.md); a new run draws other states."
+fi
 if [ "$fail" = 0 ]; then echo "[demo] RESULT: PASS"; else echo "[demo] RESULT: FAIL"; fi
 exit "$fail"

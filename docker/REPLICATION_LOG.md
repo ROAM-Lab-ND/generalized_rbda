@@ -68,7 +68,7 @@ Pinocchio comparison that counts CasADi instructions. The metric is deterministi
 - Unit tests at HEAD: 12/12.
 - Authors' validation in the demo run: 287 tests pass, 1 fails (Pinocchio against the Lagrange solution, 1.34e-6 for a
   tolerance of 1e-6). The random states change between runs: another run had 4 failures, the largest 0.05. All were
-  four-bar systems and all concerned Pinocchio's solution, never C-ABA; run again alone, these tests passed. Our KKT code
+  four-bar systems and all concerned Pinocchio's solution, not C-ABA (later runs differ, see "Test of this branch"); run again alone, these tests passed. Our KKT code
   agrees with the library on the same systems, so we attribute them to Pinocchio's solution near singular states.
 
 ```
@@ -112,7 +112,7 @@ with only the files of this branch added.
 - **Second demo run, from a fresh clone: 41/42 checks, `RESULT: FAIL`.** One Fig. 10 test failed (connecting rod, d_t = 10,
   d_l = 8): C-ABA against the Lagrange solution, difference 3.3e-3 for an absolute tolerance of 1e-3, at accelerations with a
   norm of 9.3e3 (relative difference 3.6e-7). The program then does not write that point, which is the missed check. All
-  other counts are the same as in the first run. So "never C-ABA" above holds only for the runs described there.
+  other counts are the same as in the first run.
 - The three older benchmarks repeated 20 times (new random states each time): such a C-ABA difference came in 3 of 20 runs of
   Fig. 10 and 1 of 20 of Fig. 8, never for Fig. 12. The norm of the accelerations was 7e3 to 3.5e5, the relative difference
   3e-7 to 9e-4. Differences of Pinocchio's solution came in Fig. 8 only. The criterion of the demo was not changed, so
@@ -127,7 +127,7 @@ with only the files of this branch added.
 - Open files: with a limit of 1024 a validation test of `pinocchio_benchmark` fails, with 8192 it passes. With Eigen
   assertions on, all three validation tests we tried abort at `pinocchioBenchmark.cpp:144`.
 
-Changes against the replication branch: comments (the last ones, in `run_demo.sh`, after these runs), one printed line about Fig. 13, and an empty line in the Dockerfile.
+Changes against the replication branch: comments and a printed note for this case (in `run_demo.sh`, after these runs), one printed line about Fig. 13, and an empty line in the Dockerfile.
 
 ## Reviewer note (2026-12-30)
 - Recomputed from the raw files with own code: Fig. 12 reductions 38.84 / 49.45 / 55.11 / 31.48 %; largest C-ABA and Pinocchio counts of Fig. 8, R2 of 0.9955 or more, C-ABA below Pinocchio for every depth from 3; Fig. 13 RMS 4.3096 and 1.0446 N m, the same from our driver's torques and from the authors' old torque file.
