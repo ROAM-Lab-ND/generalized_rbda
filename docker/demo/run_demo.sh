@@ -1,5 +1,7 @@
 #!/bin/bash
 # Figs. 8, 10 and 12 with the authors' benchmarks as of autumn 2024, Fig. 13 and an own KKT check with the current library.
+# The authors' programs draw new random states in every run. If the constraint-embedding ABA misses their absolute tolerance
+# at one of them (about 1 run in 5, at very large accelerations), the result is FAIL, and a point of Fig. 10 can be missing.
 set -uo pipefail
 OUT=${OUT_DIR:-/out}
 U=/src/Benchmarking/urdfs

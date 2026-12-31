@@ -2,7 +2,7 @@
 #
 # Build (from the repository root; 6 GB of memory are enough):
 #   docker build -f docker/Dockerfile.demo -t osrr/roam-lab-nd__generalized_rbda:demo .
-# Demo (about 4 min, ends by itself, prints "[demo] RESULT: PASS|FAIL"; tables and figure in ./out):
+# Demo (2 to 4 min, prints "[demo] RESULT: PASS|FAIL", see the note in docker/demo/run_demo.sh; tables and figure in ./out):
 #   mkdir -p out && docker run --rm --init -v "$PWD/out:/out" osrr/roam-lab-nd__generalized_rbda:demo
 # Unit tests and a part of the current benchmark (see the note in run_head.sh):
 #   docker run --rm --init osrr/roam-lab-nd__generalized_rbda:demo /src/docker/demo/run_head.sh
